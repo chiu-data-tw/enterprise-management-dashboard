@@ -6,8 +6,8 @@ df = pd.read_csv(
 # ==========================================================
 # 先將數值欄位強制轉型（字串錯誤值變 NaN）
 # ==========================================================
-df["Quantity"]    = pd.to_numeric(df["Quantity"],    errors="coerce")
-df["UnitPrice"]   = pd.to_numeric(df["UnitPrice"],   errors="coerce")
+df["Quantity"]    = pd.to_numeric(df["Quantity"], errors="coerce")
+df["UnitPrice"]   = pd.to_numeric(df["UnitPrice"], errors="coerce")
 df["SalesAmount"] = pd.to_numeric(df["SalesAmount"], errors="coerce")
 
 # ==========================================================
@@ -37,7 +37,6 @@ print("\n===== Current Dataset =====")
 print(f"Rows : {df.shape[0]}") 
 print(f"Columns : {df.shape[1]}") 
 print(df.head())
-print(df.describe())
 
 # ==========================================================
 # 確認 Task 38 找到的異常值
@@ -61,30 +60,47 @@ print(
 )
 
 # ==========================================================
-# 處理 Quantity Outlier
+# 處理 Quantity Outlier，Quantity 必須為正整數
 # ==========================================================
 df["Quantity"] = df["Quantity"].clip(
-    lower=max(quantity_lower, 0),
+    lower=max(quantity_lower, 1),
     upper=quantity_upper
+)
+df["Quantity"] = (
+    df["Quantity"]
+    .round()
+    .astype(int)
 )
 
 # ==========================================================
 # 處理 UnitPrice Outlier
 # ==========================================================
-df["UnitPrice"] = df["UnitPrice"].clip(
-    lower=max(unitprice_lower, 1),
-    upper=unitprice_upper
+# 建立 Product → UnitPrice 對照表（用眾數，避免異常值污染）
+product_price_map = (
+    df.groupby("Product")["UnitPrice"]
+    .agg(lambda x: x.mode()[0])
+)
+# 找出 UnitPrice Outlier 且商品主檔有對應價格的資料
+unitprice_fix_mask = (
+    unitprice_outlier &
+    df["Product"].isin(product_price_map.index)
+)
+# 只修正真正的 UnitPrice Outlier
+df.loc[unitprice_fix_mask, "UnitPrice"] = (
+    df.loc[unitprice_fix_mask, "Product"]
+    .map(product_price_map)
+)
+# 修正 UnitPrice = 0，用 Product 對照表補回正確價格
+zero_price_mask = df["UnitPrice"] <= 0
+df.loc[zero_price_mask, "UnitPrice"] = (
+    df.loc[zero_price_mask, "Product"]
+    .map(product_price_map)
 )
 
 # ==========================================================
 # 重新計算 SalesAmount
 # ==========================================================
-mask = quantity_outlier | unitprice_outlier | sales_outlier
-df.loc[mask, "SalesAmount"] = (
-    df.loc[mask, "Quantity"] * df.loc[mask, "UnitPrice"]
-)
-print(f"SalesAmount recalculated for {mask.sum()} rows.")
-
+df["SalesAmount"] = df["Quantity"] * df["UnitPrice"]
 
 # ==========================================================
 # 驗證 Quantity
@@ -107,7 +123,6 @@ unitprice_remaining = df[
     (df["UnitPrice"] > unitprice_upper)
 ]
 print("\n===== UnitPrice Verification =====")
-
 print(
     f"Remaining UnitPrice Outliers : "
     f"{len(unitprice_remaining)}"
@@ -208,34 +223,14 @@ print(f"SalesAmount_Outlier : {df['SalesAmount_Outlier'].sum()}")
 # 查看處理後資料
 # ==========================================================
 print("\n===== 查看處理後資料 =====")
-print(
-    f"Current Rows : "
-    f"{len(df)}"
-)
+print(f"Current Rows : {len(df)}")
 print(df.head())
-print("\n===== Quantity Statistics =====")
-print(df["Quantity"].describe())
-print("\n===== UnitPrice Statistics =====")
-print(df["UnitPrice"].describe())
-print("\n===== SalesAmount Statistics =====")
-print(df["SalesAmount"].describe())
-
-print(
-    f"Quantity Remaining Outliers   : "
-    f"{len(quantity_remaining)}"
-)
-print(
-    f"UnitPrice Remaining Outliers  : "
-    f"{len(unitprice_remaining)}"
-)
-print(
-    f"SalesAmount Calculation Errors: "
-    f"{sales_errors}"
-)
-print(
-    f"Rows                         : "
-    f"{len(df)}"
-)
+print("\n===== Statistics After Handling =====")
+print(df[["Quantity", "UnitPrice", "SalesAmount"]].describe())
+print(f"Quantity Remaining Outliers   : {len(quantity_remaining)}")
+print(f"UnitPrice Remaining Outliers  : {len(unitprice_remaining)}")
+print(f"SalesAmount Calculation Errors: {sales_errors}")
+print(f"Rows                          : {len(df)}")
 
 # ==========================================================
 # 輸出

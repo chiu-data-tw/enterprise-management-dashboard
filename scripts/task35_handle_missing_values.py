@@ -20,19 +20,38 @@ print(f"Fill Value  : {store_mode}")
 # ==========================================================
 product_mode = df["Product"].mode()[0]
 df["Product"] = df["Product"].fillna(product_mode)
+
+# Product 填補後，Category 依照商品主檔對應修正
+product_master = {
+    "美式咖啡": "咖啡", "拿鐵": "咖啡", "卡布奇諾": "咖啡",
+    "摩卡": "咖啡", "冷萃咖啡": "咖啡",
+    "阿薩姆紅茶": "茶飲", "茉莉綠茶": "茶飲", "烏龍茶": "茶飲", "奶茶": "茶飲",
+    "柳橙汁": "飲料", "氣泡水": "飲料",
+    "精品咖啡豆": "咖啡豆", "經典咖啡豆": "咖啡豆",
+    "手沖壺": "咖啡器具", "保溫杯": "咖啡器具", "濾杯": "咖啡器具",
+    "濾紙": "咖啡器具", "咖啡杯": "咖啡器具", "咖啡磨豆機": "咖啡器具",
+    "起司蛋糕": "甜點", "蛋糕": "甜點", "鬆餅": "甜點", "可頌": "甜點",
+    "洋芋片": "零食", "巧克力": "零食", "堅果": "零食", "餅乾": "零食",
+    "牛奶": "乳品", "優格": "乳品", "起司": "乳品",
+}
+df["Category"] = df["Product"].map(product_master)
+
 print("\n===== Product =====")
 print(f"Fill Method : Mode")
 print(f"Fill Value  : {product_mode}")
 
 # ==========================================================
-# 處理 Quantity：先轉數值（字串變 NaN），再用中位數填補
+# 處理 Quantity：先轉數值（字串變 NaN），再用中位數填補，並整數化
 # ==========================================================
 df["Quantity"] = pd.to_numeric(df["Quantity"], errors="coerce")      #修正 Quantity
 quantity_median = df["Quantity"].median()
-df["Quantity"] = df["Quantity"].fillna(quantity_median)
+quantity_fill_value = round(quantity_median)        #轉為整數
+df["Quantity"] = df["Quantity"].fillna(
+    quantity_fill_value
+).round().astype(int)
 print("\n===== Quantity =====")
-print(f"Fill Method : Median")
-print(f"Fill Value  : {quantity_median}")
+print("Fill Method : Median")
+print(f"Fill Value   : {quantity_fill_value}")
 
 # ==========================================================
 # 處理 UnitPrice：先轉數值（字串變 NaN），再用中位數填補
